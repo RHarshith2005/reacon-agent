@@ -15,8 +15,8 @@ from engine.models import (
 
 load_dotenv()
 
-DATA_DIR = Path("D:/razorpay/recon-agent/data")
-OUTPUT_DIR = Path("D:/razorpay/recon-agent/output")
+DATA_DIR = Path(__file__).parent / "data"
+OUTPUT_DIR = Path(__file__).parent / "output"
 BANK_PATH = DATA_DIR / "bank_statement.csv"
 SETTLEMENT_PATH = DATA_DIR / "settlement_report.csv"
 LEDGER_PATH = DATA_DIR / "merchant_ledger.csv"

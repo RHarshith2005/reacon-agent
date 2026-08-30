@@ -188,7 +188,7 @@
     },
     {
       "reference_id": "RZP1873851",
-      "classification": "FLAG_FOR_HUMAN_REVIEW",
+      "classification": "EXCEPTION_UNRESOLVED",
       "bank_amount": 49070.54,
       "settlement_gross": 49995.44,
       "settlement_fee": 924.9,
@@ -198,9 +198,9 @@
       "settlement_date": "2026-09-04",
       "bank_date": "2026-09-01",
       "ledger_date": "2026-09-01",
-      "agent_explanation": "Possible uncaptured discount or promotional adjustment not reflected in settlement",
-      "agent_confidence": 65,
-      "agent_recommendation": "FLAG_FOR_HUMAN_REVIEW"
+      "agent_explanation": null,
+      "agent_confidence": null,
+      "agent_recommendation": null
     },
     {
       "reference_id": "RZP2022698",
@@ -252,7 +252,7 @@
     },
     {
       "reference_id": "RZP2408404",
-      "classification": "FLAG_FOR_HUMAN_REVIEW",
+      "classification": "EXCEPTION_UNRESOLVED",
       "bank_amount": 31787.52,
       "settlement_gross": 32316.11,
       "settlement_fee": 528.59,
@@ -262,9 +262,9 @@
       "settlement_date": "2026-09-10",
       "bank_date": "2026-09-07",
       "ledger_date": "2026-09-07",
-      "agent_explanation": "Possible uncaptured discount or promotional adjustment not reflected in settlement",
-      "agent_confidence": 65,
-      "agent_recommendation": "FLAG_FOR_HUMAN_REVIEW"
+      "agent_explanation": null,
+      "agent_confidence": null,
+      "agent_recommendation": null
     },
     {
       "reference_id": "RZP2422633",
@@ -652,7 +652,7 @@
     },
     {
       "reference_id": "RZP4700025",
-      "classification": "FLAG_FOR_HUMAN_REVIEW",
+      "classification": "EXCEPTION_UNRESOLVED",
       "bank_amount": 24230.02,
       "settlement_gross": 24667.36,
       "settlement_fee": 437.34,
@@ -662,9 +662,9 @@
       "settlement_date": "2026-09-14",
       "bank_date": "2026-09-11",
       "ledger_date": "2026-09-11",
-      "agent_explanation": "Possible uncaptured discount or promotional adjustment not reflected in settlement",
-      "agent_confidence": 65,
-      "agent_recommendation": "FLAG_FOR_HUMAN_REVIEW"
+      "agent_explanation": null,
+      "agent_confidence": null,
+      "agent_recommendation": null
     },
     {
       "reference_id": "RZP4818418",
@@ -972,7 +972,7 @@
     },
     {
       "reference_id": "RZP6662319",
-      "classification": "FLAG_FOR_HUMAN_REVIEW",
+      "classification": "EXCEPTION_UNRESOLVED",
       "bank_amount": 37463.4,
       "settlement_gross": 38180.87,
       "settlement_fee": 717.47,
@@ -982,9 +982,9 @@
       "settlement_date": "2026-09-14",
       "bank_date": "2026-09-14",
       "ledger_date": "2026-09-14",
-      "agent_explanation": "Possible uncaptured discount or promotional adjustment not reflected in settlement",
-      "agent_confidence": 65,
-      "agent_recommendation": "FLAG_FOR_HUMAN_REVIEW"
+      "agent_explanation": null,
+      "agent_confidence": null,
+      "agent_recommendation": null
     },
     {
       "reference_id": "RZP6707197",
@@ -1084,7 +1084,7 @@
     },
     {
       "reference_id": "RZP7381734",
-      "classification": "FLAG_FOR_HUMAN_REVIEW",
+      "classification": "EXCEPTION_UNRESOLVED",
       "bank_amount": 23521.54,
       "settlement_gross": 24110.5,
       "settlement_fee": 588.96,
@@ -1094,9 +1094,9 @@
       "settlement_date": "2026-09-14",
       "bank_date": "2026-09-14",
       "ledger_date": "2026-09-14",
-      "agent_explanation": "Possible uncaptured discount or promotional adjustment not reflected in settlement",
-      "agent_confidence": 65,
-      "agent_recommendation": "FLAG_FOR_HUMAN_REVIEW"
+      "agent_explanation": null,
+      "agent_confidence": null,
+      "agent_recommendation": null
     },
     {
       "reference_id": "RZP7550190",
@@ -1244,7 +1244,7 @@
     },
     {
       "reference_id": "RZP8841505",
-      "classification": "FLAG_FOR_HUMAN_REVIEW",
+      "classification": "EXCEPTION_UNRESOLVED",
       "bank_amount": 44875.75,
       "settlement_gross": 46017.31,
       "settlement_fee": 1141.56,
@@ -1254,9 +1254,9 @@
       "settlement_date": "2026-09-14",
       "bank_date": "2026-09-10",
       "ledger_date": "2026-09-10",
-      "agent_explanation": "Possible uncaptured discount or promotional adjustment not reflected in settlement",
-      "agent_confidence": 65,
-      "agent_recommendation": "FLAG_FOR_HUMAN_REVIEW"
+      "agent_explanation": null,
+      "agent_confidence": null,
+      "agent_recommendation": null
     },
     {
       "reference_id": "RZP8896868",

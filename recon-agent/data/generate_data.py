@@ -1,6 +1,14 @@
+"""
+Synthetic Transaction Data Generator
+=====================================
+Generates realistic multi-source financial transaction data with
+known ground truth for testing the reconciliation engine.
+"""
+
 import random
 import pandas as pd
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import List, Dict, Any
 
 random.seed(42)
@@ -15,16 +23,22 @@ PENDING_SETTLEMENT_PCT = 0.08
 GENUINE_MISMATCH_PCT = 0.07
 DUPLICATE_PCT = 0.05
 
+DATA_DIR = Path(__file__).parent
+
+
 def generate_reference_id() -> str:
     return f"RZP{random.randint(1000000, 9999999)}"
 
+
 def generate_amount() -> float:
     return round(random.uniform(500, 50000), 2)
+
 
 def generate_date(start: datetime, end: datetime) -> str:
     delta = end - start
     random_days = random.randint(0, delta.days)
     return (start + timedelta(days=random_days)).strftime("%Y-%m-%d")
+
 
 def generate_business_date(start: datetime, end: datetime) -> str:
     while True:
@@ -33,12 +47,15 @@ def generate_business_date(start: datetime, end: datetime) -> str:
         if dt.weekday() < 5:
             return d
 
+
 def calculate_fee(gross: float) -> float:
     fee = round(gross * random.uniform(0.015, 0.025), 2)
     return max(fee, 2.0)
 
+
 def generate_order_id() -> str:
     return f"ORD{random.randint(100000, 999999)}"
+
 
 class TransactionBuilder:
     def __init__(self):
@@ -71,6 +88,31 @@ class TransactionBuilder:
                 self.order_ids.add(oid)
                 return oid
 
+    def _bank_row(self, ref: str, amount: float, date: str):
+        self.records["bank"].append({
+            "date": date,
+            "amount": amount,
+            "reference_id": ref
+        })
+
+    def _settlement_row(self, ref: str, gross: float, fee: float, net: float, date: str):
+        self.records["settlement"].append({
+            "txn_id": f"TXN{random.randint(100000, 999999)}",
+            "gross_amount": gross,
+            "fee": fee,
+            "net_settled": net,
+            "reference_id": ref,
+            "settlement_date": date
+        })
+
+    def _ledger_row(self, ref: str, amount: float, date: str):
+        self.records["ledger"].append({
+            "order_id": self.get_unique_order_id(),
+            "amount": amount,
+            "order_date": date,
+            "linked_reference_id": ref
+        })
+
     def add_perfect_match(self, count: int):
         for _ in range(count):
             ref = self.get_unique_ref()
@@ -79,30 +121,12 @@ class TransactionBuilder:
             net = round(gross - fee, 2)
             date = generate_business_date(START_DATE, END_DATE)
             settlement_date = generate_business_date(
-                datetime.strptime(date, "%Y-%m-%d"),
-                END_DATE
+                datetime.strptime(date, "%Y-%m-%d"), END_DATE
             )
-            order_id = self.get_unique_order_id()
 
-            self.records["bank"].append({
-                "date": date,
-                "amount": net,
-                "reference_id": ref
-            })
-            self.records["settlement"].append({
-                "txn_id": f"TXN{random.randint(100000, 999999)}",
-                "gross_amount": gross,
-                "fee": fee,
-                "net_settled": net,
-                "reference_id": ref,
-                "settlement_date": settlement_date
-            })
-            self.records["ledger"].append({
-                "order_id": order_id,
-                "amount": gross,
-                "order_date": date,
-                "linked_reference_id": ref
-            })
+            self._bank_row(ref, net, date)
+            self._settlement_row(ref, gross, fee, net, settlement_date)
+            self._ledger_row(ref, gross, date)
             self.stats["perfect_match"] += 1
 
     def add_fee_accounted(self, count: int):
@@ -113,30 +137,12 @@ class TransactionBuilder:
             net = round(gross - fee, 2)
             date = generate_business_date(START_DATE, END_DATE)
             settlement_date = generate_business_date(
-                datetime.strptime(date, "%Y-%m-%d"),
-                END_DATE
+                datetime.strptime(date, "%Y-%m-%d"), END_DATE
             )
-            order_id = self.get_unique_order_id()
 
-            self.records["bank"].append({
-                "date": date,
-                "amount": net,
-                "reference_id": ref
-            })
-            self.records["settlement"].append({
-                "txn_id": f"TXN{random.randint(100000, 999999)}",
-                "gross_amount": gross,
-                "fee": fee,
-                "net_settled": net,
-                "reference_id": ref,
-                "settlement_date": settlement_date
-            })
-            self.records["ledger"].append({
-                "order_id": order_id,
-                "amount": gross,
-                "order_date": date,
-                "linked_reference_id": ref
-            })
+            self._bank_row(ref, net, date)
+            self._settlement_row(ref, gross, fee, net, settlement_date)
+            self._ledger_row(ref, gross, date)
             self.stats["fee_accounted"] += 1
 
     def add_pending_settlement(self, count: int):
@@ -147,25 +153,11 @@ class TransactionBuilder:
             net = round(gross - fee, 2)
             date = generate_business_date(START_DATE, END_DATE - timedelta(days=3))
             settlement_date = generate_business_date(
-                END_DATE - timedelta(days=2),
-                END_DATE
+                END_DATE - timedelta(days=2), END_DATE
             )
-            order_id = self.get_unique_order_id()
 
-            self.records["settlement"].append({
-                "txn_id": f"TXN{random.randint(100000, 999999)}",
-                "gross_amount": gross,
-                "fee": fee,
-                "net_settled": net,
-                "reference_id": ref,
-                "settlement_date": settlement_date
-            })
-            self.records["ledger"].append({
-                "order_id": order_id,
-                "amount": gross,
-                "order_date": date,
-                "linked_reference_id": ref
-            })
+            self._settlement_row(ref, gross, fee, net, settlement_date)
+            self._ledger_row(ref, gross, date)
             self.stats["pending_settlement"] += 1
 
     def add_genuine_mismatch(self, count: int):
@@ -178,30 +170,12 @@ class TransactionBuilder:
             ledger_amount = round(gross + random.choice([-mismatch, mismatch]), 2)
             date = generate_business_date(START_DATE, END_DATE)
             settlement_date = generate_business_date(
-                datetime.strptime(date, "%Y-%m-%d"),
-                END_DATE
+                datetime.strptime(date, "%Y-%m-%d"), END_DATE
             )
-            order_id = self.get_unique_order_id()
 
-            self.records["bank"].append({
-                "date": date,
-                "amount": net,
-                "reference_id": ref
-            })
-            self.records["settlement"].append({
-                "txn_id": f"TXN{random.randint(100000, 999999)}",
-                "gross_amount": gross,
-                "fee": fee,
-                "net_settled": net,
-                "reference_id": ref,
-                "settlement_date": settlement_date
-            })
-            self.records["ledger"].append({
-                "order_id": order_id,
-                "amount": ledger_amount,
-                "order_date": date,
-                "linked_reference_id": ref
-            })
+            self._bank_row(ref, net, date)
+            self._settlement_row(ref, gross, fee, net, settlement_date)
+            self._ledger_row(ref, ledger_amount, date)
             self.stats["genuine_mismatch"] += 1
 
     def add_duplicates(self, count: int):
@@ -212,35 +186,14 @@ class TransactionBuilder:
             net = round(gross - fee, 2)
             date = generate_business_date(START_DATE, END_DATE)
             settlement_date = generate_business_date(
-                datetime.strptime(date, "%Y-%m-%d"),
-                END_DATE
+                datetime.strptime(date, "%Y-%m-%d"), END_DATE
             )
-            order_id = self.get_unique_order_id()
 
-            self.records["bank"].append({
-                "date": date,
-                "amount": net,
-                "reference_id": ref
-            })
-            self.records["bank"].append({
-                "date": date,
-                "amount": net,
-                "reference_id": ref
-            })
-            self.records["settlement"].append({
-                "txn_id": f"TXN{random.randint(100000, 999999)}",
-                "gross_amount": gross,
-                "fee": fee,
-                "net_settled": net,
-                "reference_id": ref,
-                "settlement_date": settlement_date
-            })
-            self.records["ledger"].append({
-                "order_id": order_id,
-                "amount": gross,
-                "order_date": date,
-                "linked_reference_id": ref
-            })
+            # Duplicate bank entries
+            self._bank_row(ref, net, date)
+            self._bank_row(ref, net, date)
+            self._settlement_row(ref, gross, fee, net, settlement_date)
+            self._ledger_row(ref, gross, date)
             self.stats["duplicates"] += 1
 
     def build(self):
@@ -254,6 +207,7 @@ class TransactionBuilder:
         random.shuffle(self.records["ledger"])
 
         return self.records, self.stats
+
 
 def main():
     builder = TransactionBuilder()
@@ -272,9 +226,10 @@ def main():
 
     records, stats = builder.build()
 
-    pd.DataFrame(records["bank"]).to_csv("D:\\razorpay\\recon-agent\\data\\bank_statement.csv", index=False)
-    pd.DataFrame(records["settlement"]).to_csv("D:\\razorpay\\recon-agent\\data\\settlement_report.csv", index=False)
-    pd.DataFrame(records["ledger"]).to_csv("D:\\razorpay\\recon-agent\\data\\merchant_ledger.csv", index=False)
+    # Use relative paths (works on any OS)
+    pd.DataFrame(records["bank"]).to_csv(DATA_DIR / "bank_statement.csv", index=False)
+    pd.DataFrame(records["settlement"]).to_csv(DATA_DIR / "settlement_report.csv", index=False)
+    pd.DataFrame(records["ledger"]).to_csv(DATA_DIR / "merchant_ledger.csv", index=False)
 
     print("=" * 60)
     print("SYNTHETIC DATA GENERATION SUMMARY")
@@ -291,6 +246,7 @@ def main():
     print(f"  Genuine mismatches (Tier 5):        {stats['genuine_mismatch']}")
     print(f"  Duplicates (Tier 4):                {stats['duplicates']}")
     print("=" * 60)
+
 
 if __name__ == "__main__":
     main()

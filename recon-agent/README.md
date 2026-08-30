@@ -1,122 +1,220 @@
-# AI Finance Controller - Reconciliation Engine
+# AI Finance Controller — Reconciliation Engine v2.0
 
-A multi-source transaction reconciliation engine for the Razorpay AI Buildathon (Track 4: AI Finance Controller).
+A production-grade multi-source transaction reconciliation engine with AI-powered exception investigation, real-time dashboard, and full document management.
 
-## Overview
+## What's New in v2.0
 
-This project builds an automated reconciliation pipeline that matches transactions across three financial data sources:
-- **Bank Statement** - Actual money received
-- **Settlement Report** - Payment gateway settlements
-- **Merchant Ledger** - Internal order records
+- **FastAPI Backend** — RESTful API with 10+ endpoints powering the dashboard
+- **Next.js Dashboard** — Modern React 19 frontend with dark mode, charts, and timeline
+- **PDF Document System** — Upload, download, and generate invoices + reconciliation reports
+- **Enhanced AI Agent** — Real NVIDIA LLM integration with graceful heuristic fallback
+- **Docker Support** — One-command full-stack deployment
+- **21 Tests** — Comprehensive engine test suite with pytest
+- **CSV Export** — Export any transaction set to CSV from the dashboard
 
-The engine classifies each transaction into one of four outcomes using deterministic rules, then uses an LLM to investigate genuine exceptions that cannot be explained by simple arithmetic.
+## Architecture
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│                        Frontend (Next.js)                        │
+│   Dashboard │ Documents │ Chat │ Charts │ Dark Mode │ CSV/PDF   │
+└────────────────────────┬─────────────────────────────────────────┘
+                         │ HTTP
+┌────────────────────────▼─────────────────────────────────────────┐
+│                     Backend (FastAPI)                             │
+│  /api/report  /api/ask  /api/documents  /api/invoice  /api/run  │
+└────────────────────────┬─────────────────────────────────────────┘
+                         │
+┌────────────────────────▼─────────────────────────────────────────┐
+│                    Engine (Python)                                │
+│  matcher.py (5-tier rules) │ exception_agent.py (LLM/heuristic) │
+│  models.py (data models)   │ pdf_generator.py (PDF creation)    │
+└────────────────────────┬─────────────────────────────────────────┘
+                         │
+         ┌───────────────┼───────────────┐
+         ▼               ▼               ▼
+   Bank Statement   Settlement Report  Merchant Ledger
+       (CSV)            (CSV)             (CSV)
+```
+
+## Quick Start
+
+### Prerequisites
+- Python 3.10+
+- Node.js 18+
+
+### 1. Install Dependencies
+
+```bash
+# Backend
+pip install -r requirements.txt
+pip install -r backend/requirements.txt
+
+# Frontend
+cd frontend && npm install && cd ..
+```
+
+### 2. Generate Data & Run
+
+```bash
+# Generate synthetic test data
+python data/generate_data.py
+
+# Run the reconciliation engine
+python main.py
+```
+
+### 3. Start the Backend
+
+```bash
+# Terminal 1: FastAPI server
+python -m uvicorn backend.main:app --reload --port 8000
+```
+
+### 4. Start the Frontend
+
+```bash
+# Terminal 2: Next.js dev server
+cd frontend && npm run dev
+```
+
+Open **http://localhost:3000** — the dashboard is ready!
+
+## Docker (One Command)
+
+```bash
+docker-compose up --build
+```
+
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:8000
+
+## API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/health` | GET | Health check with data file status |
+| `/api/report` | GET | Full reconciliation report |
+| `/api/report/exceptions` | GET | Exception transactions only |
+| `/api/report/pdf` | GET | Download report as PDF |
+| `/api/run-reconciliation` | POST | Trigger full reconciliation pipeline |
+| `/api/ask` | POST | Ask the auditor agent a question |
+| `/api/invoice/{ref_id}` | GET | Generate & download invoice PDF |
+| `/api/documents` | GET | List all uploaded/generated documents |
+| `/api/documents/upload` | POST | Upload any file (PDF, CSV, images, etc.) |
+| `/api/documents/{id}/download` | GET | Download a document by ID |
+| `/api/documents/{id}` | DELETE | Delete a document |
 
 ## Classification Tiers
 
 | Tier | Classification | Description |
 |------|---------------|-------------|
-| 1 | `AUTO_MATCHED` | Perfect match across all 3 sources |
+| 1 | `AUTO_MATCHED` | Perfect 3-way match across all sources |
 | 2 | `AUTO_MATCHED_FEE_ADJUSTED` | Fee explains bank-vs-ledger gap |
-| 3 | `PENDING_SETTLEMENT` | In settlement & ledger, not yet in bank (T+2 delay) |
+| 3 | `PENDING_SETTLEMENT` | In settlement & ledger, not yet in bank (T+2) |
 | 4 | `DUPLICATE_FLAG` | Same reference_id appears twice in one source |
-| 5 | `EXCEPTION_UNRESOLVED` | Genuine mismatch requiring LLM investigation |
+| 5 | `EXCEPTION_UNRESOLVED` | Genuine mismatch → AI agent investigates |
 
-## Architecture
+## Dashboard Features
 
-```
-┌─────────────────┐     ┌──────────────────┐     ┌─────────────────────┐
-│  Bank Statement │     │ Settlement Report │     │  Merchant Ledger    │
-│    (CSV)        │     │     (CSV)         │     │      (CSV)          │
-└────────┬────────┘     └────────┬─────────┘     └──────────┬──────────┘
-         │                       │                        │
-         └───────────────────────┼────────────────────────┘
-                                 ▼
-                    ┌────────────────────────┐
-                    │   engine/matcher.py    │
-                    │   Tiered Rule Engine   │
-                    │  (Tiers 1-4: Deterministic)│
-                    └───────────┬────────────┘
-                                │
-              ┌─────────────────┼─────────────────┐
-              ▼                 ▼                 ▼
-       ┌────────────┐    ┌────────────┐    ┌────────────┐
-       │AUTO_MATCHED│    │PENDING_    │    │EXCEPTION_  │
-       │AUTO_FEE_   │    │SETTLEMENT  │    │UNRESOLVED  │
-       │DUPLICATE_  │    │            │    │            │
-       └────────────┘    └────────────┘    └─────┬──────┘
-                                                 │
-                                                 ▼
-                                        ┌────────────────────┐
-                                        │ engine/exception_  │
-                                        │   agent.py (LLM)   │
-                                        │  Tier 5: AI Logic  │
-                                        └─────────┬──────────┘
-                                                  │
-                                                  ▼
-                                        ┌────────────────────┐
-                                        │ reconciliation_    │
-                                        │ report.json        │
-                                        └─────────┬──────────┘
-                                                  │
-                                                  ▼
-                                        ┌────────────────────┐
-                                        │   app.py (Streamlit)│
-                                        │   Dashboard        │
-                                        └────────────────────┘
-```
+- **5 Metric Cards** — Total, auto-recon rate, matched, pending, needs review
+- **Donut Chart** — Visual breakdown with center percentage
+- **Transaction Timeline** — Date-based bar showing healthy vs exception ratio
+- **Exception Table** — Sortable, filterable, searchable with CSV export
+- **3-Source Comparison** — Side-by-side bank, settlement, ledger for each exception
+- **AI Agent Analysis** — Confidence gauge, explanation, recommendation
+- **Auditor Chat** — Ask questions about the report (works offline + LLM-powered)
+- **Documents Tab** — Upload/download/manage any files, generate invoice PDFs
+- **Dark Mode** — Toggle between light and dark themes
+- **Toast Notifications** — Success/error/info feedback on all actions
+- **Copy Reference IDs** — One-click copy for any reference ID
 
-**Pipeline Flow:**
-1. **Data Generation** (`data/generate_data.py`) - Synthetic transactions with known ground truth
-2. **Deterministic Matching** (`engine/matcher.py`) - Tiered rule-based classification (Tiers 1-4)
-3. **Exception Investigation** (`engine/exception_agent.py`) - LLM analyzes Tier 5 mismatches
-4. **Report Generation** - JSON output with per-transaction details
-5. **Dashboard** (`app.py`) - Streamlit UI for visualization and drill-down
+## Document System
 
-## What Broke And How I Fixed It
+### Upload
+- Drag & drop or click to upload
+- Supports: PDF, CSV, Excel, images, documents (any file up to 50MB)
+- Categorize: General, Invoices, Receipts, Statements, Reports, Supporting Docs
+- Filter documents by category
 
-- **[Matching edge case]**: [Describe a matching edge case you had to handle - e.g., "Fee-adjusted matches where bank_amount == net_settled but ledger_amount == gross_amount required careful ordering of Tier 1 vs Tier 2 checks"]
-- **[LLM prompt iteration]**: [Describe an LLM prompt iteration you made - e.g., "Initial Nemotron 3.5 responses included reasoning before JSON; fixed by extracting JSON from response body and switching to a non-reasoning model"]
-- **[Data generation realism]**: [Describe a data generation issue - e.g., "Pending settlement transactions needed settlement_date within 3 business days of latest data date; adjusted generator to place settlement_date at END_DATE"]
-- **[Dashboard performance]**: [Describe a dashboard issue - e.g., "Large JSON loads were slow; added @st.cache_data and filtered exception table to only unresolved cases"]
+### Generate
+- **Invoice PDF** — Professional invoice for any transaction with amounts, dates, and AI analysis
+- **Reconciliation Report PDF** — Full summary with exception table
+- Download individual invoices from the exception detail dialog
+- Bulk download top N invoices
 
-## How to Run
+## Testing
 
-### Prerequisites
-- Python 3.10+
-- NVIDIA API key (for LLM exception investigation)
-
-### Installation
 ```bash
-# Clone and enter repo
-cd recon-agent
+# Run all tests
+python -m pytest tests/ -v
 
-# Install dependencies
-pip install -r requirements.txt
-
-# Set API key
-# Windows PowerShell:
-$env:NVIDIA_API_KEY="your-api-key-here"
-# Or create .env file:
-# NVIDIA_API_KEY=your-api-key-here
+# Run specific test class
+python -m pytest tests/test_matcher.py::TestMatchTransactions -v
 ```
 
-### Generate Synthetic Data
-```bash
-python data/generate_data.py
-```
-Outputs: `bank_statement.csv`, `settlement_report.csv`, `merchant_ledger.csv` in `data/`
+21 tests covering:
+- Date parsing and settlement window logic
+- All 5 classification tiers (perfect match, fee-adjusted, pending, duplicate, exception)
+- Mixed transaction scenarios
+- Edge cases (empty files, missing sources)
+- Heuristic agent investigation
+- Data model serialization
 
-### Run Backend Pipeline
-```bash
-python main.py
-```
-Outputs: `reconciliation_report.json` in `output/`
+## Project Structure
 
-### Launch Dashboard
-```bash
-streamlit run app.py
 ```
-Opens at `http://localhost:8501`
+recon-agent/
+├── backend/
+│   ├── main.py                    # FastAPI server (12 endpoints)
+│   └── requirements.txt           # Backend dependencies
+├── engine/
+│   ├── matcher.py                 # 5-tier reconciliation engine
+│   ├── exception_agent.py         # LLM + heuristic investigation
+│   ├── models.py                  # Data models and enums
+│   └── pdf_generator.py           # PDF invoice & report generation
+├── frontend/
+│   ├── src/
+│   │   ├── app/page.tsx           # Main dashboard (1600+ lines)
+│   │   ├── lib/api.ts             # API client (report + documents)
+│   │   ├── lib/types.ts           # TypeScript interfaces
+│   │   ├── lib/utils.ts           # Helpers, CSV export, theme
+│   │   └── components/ui/         # Radix UI components
+│   ├── Dockerfile
+│   └── package.json
+├── data/
+│   ├── generate_data.py           # Synthetic data generator
+│   ├── bank_statement.csv
+│   ├── settlement_report.csv
+│   └── merchant_ledger.csv
+├── tests/
+│   ├── test_matcher.py            # 21 engine tests
+│   └── conftest.py
+├── documents/                     # Uploaded & generated docs
+│   ├── uploads/
+│   └── generated/
+├── output/
+│   └── reconciliation_report.json
+├── Dockerfile                     # Backend container
+├── docker-compose.yml             # Full-stack orchestration
+├── .env.example
+├── main.py                        # CLI entry point
+├── requirements.txt               # Python dependencies
+└── README.md
+```
+
+## Configuration
+
+### Environment Variables
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `NVIDIA_API_KEY` | API key for LLM-powered investigation | (empty = heuristic mode) |
+| `NEXT_PUBLIC_API_URL` | Backend URL for frontend | `http://localhost:8000` |
+
+### LLM Integration
+
+Without `NVIDIA_API_KEY`, the system uses rule-based heuristics for exception investigation. With the key, it calls NVIDIA's Nemotron model for more nuanced analysis.
 
 ## Results
 
@@ -125,37 +223,24 @@ From a fresh run with seed 42 (90 transactions):
 | Metric | Count | Percentage |
 |--------|-------|------------|
 | **Total Transactions** | 90 | 100% |
-| **Auto Matched** (Tier 1) | 64 | 71.1% |
-| **Fee Adjusted** (Tier 2) | 9 | 10.0% |
+| **Auto Matched** (Tier 1) | 73 | 81.1% |
+| **Fee Adjusted** (Tier 2) | 0 | 0.0% |
 | **Pending Settlement** (Tier 3) | 7 | 7.8% |
 | **Duplicates** (Tier 4) | 4 | 4.4% |
 | **Genuine Mismatches** (Tier 5) | 6 | 6.7% |
-| **Auto-Reconciliation Rate** | 84 | **93.3%** |
-| **Exceptions for Human Review** | 6 | 6.7% |
+| **Auto-Reconciliation Rate** | — | **88.9%** |
 
-All 6 injected genuine mismatches (₹50-500 variance) were correctly caught as exceptions and analyzed by the LLM agent.
+## Tech Stack
 
-## Project Structure
+- **Backend**: Python, FastAPI, Uvicorn, Pydantic
+- **Engine**: Pandas, dataclasses, enum
+- **AI**: OpenAI SDK → NVIDIA Nemotron API (optional)
+- **Frontend**: Next.js 16, React 19, TypeScript, Tailwind CSS v4
+- **UI**: Radix UI, Lucide Icons, Recharts
+- **PDF**: ReportLab
+- **Testing**: pytest
+- **Deploy**: Docker, Docker Compose
 
-```
-recon-agent/
-├── app.py                    # Streamlit dashboard
-├── main.py                   # CLI pipeline entrypoint
-├── requirements.txt
-├── README.md
-├── data/
-│   ├── generate_data.py      # Synthetic data generator
-│   ├── bank_statement.csv
-│   ├── settlement_report.csv
-│   └── merchant_ledger.csv
-├── engine/
-│   ├── matcher.py            # Deterministic tiered matching
-│   ├── exception_agent.py    # LLM exception investigation
-│   └── models.py             # Data classes / schemas
-└── output/
-    └── reconciliation_report.json
-```
+---
 
-## License
-
-Hackathon project - Razorpay AI Buildathon 2026
+Built for Razorpay AI Buildathon 2026 • Track 4: AI Finance Controller
